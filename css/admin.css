@@ -364,3 +364,28 @@ table.dt th.lh{background:#ffefb5;color:#7a5200}table.dt td.lc{padding:4px 2px}
 @media(max-width:760px){.rpanel .half{grid-template-columns:1fr}.rpanel .g4 .g4{grid-template-columns:1fr}}
 .rpanel table{min-width:0;width:100%;display:table}.rpanel thead{display:table-header-group}.rpanel tbody{display:table-row-group}.rpanel tr{display:table-row}.rpanel td,.rpanel th{display:table-cell}
 .rpanel .tw table{min-width:760px}
+
+/* v3.2 가입 신청: 모바일 접기/펼치기 (PC는 그대로) */
+.apt td.chv,.apt th.chv,.apt td.dbtn{display:none}
+@media(max-width:760px){
+ .apt tbody tr.clk{display:grid;grid-template-columns:30px auto auto 1fr 22px;column-gap:6px;row-gap:2px;align-items:center;padding:10px 8px 10px 6px;cursor:pointer}
+ .apt td{display:block;padding:0;min-width:0}
+ .apt td::before{display:none}
+ .apt td.ck{grid-column:1;grid-row:1/span 3;align-self:center}
+ .apt td[data-l="접수번호"]{grid-column:2;grid-row:1;font-size:12px;color:var(--mut)}
+ .apt td[data-l="접수"]{grid-column:3/span 2;grid-row:1;font-size:12px;color:var(--mut)}
+ .apt td[data-l="이름"]{grid-column:2;grid-row:2;font-size:15px}
+ .apt td[data-l="나이"]{grid-column:3;grid-row:2;font-size:13px;color:var(--mut)}
+ .apt td[data-l="상태"]{grid-column:4;grid-row:2;justify-self:end}
+ .apt td[data-l="전화"]{grid-column:2/span 2;grid-row:3;font-size:13px}
+ .apt td[data-l="지역"]{grid-column:4;grid-row:3;justify-self:end;font-size:13px;color:var(--mut)}
+ .apt td.chv{display:block;grid-column:5;grid-row:1/span 3;text-align:center;font-size:24px;line-height:1;color:var(--mut);transition:transform .15s}
+ .apt tr.open td.chv{transform:rotate(90deg)}
+ .apt td.dt{display:none}
+ .apt tr.open td.dt{display:flex;grid-column:1/-1;padding:3px 4px 3px 8px}
+ .apt tr.open td.dt::before{display:block}
+ .apt tr.open td.dt:empty{display:none}
+ .apt tr.open td.d1{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+ .apt tr.open td.dbtn{display:block;margin-top:6px}
+ .apt td.dbtn .btn{width:100%}
+}
