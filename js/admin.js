@@ -264,16 +264,18 @@
   /* ---------- v3.1 보험료 계산 ---------- */
   var RATE_KEY = 'rates';
   var RATE_DEF = {
-    rentAdd: 400,
     msgM: '실제 보험료는 나이와 사고, 경력 등에 따라 달라질 수 있습니다. 정확한 금액은 사무실에 문의 바랍니다.',
     msgG: '실제 보험료는 나이와 사고, 경력 등에 따라 달라질 수 있습니다. 정확한 금액은 각 보험사에 문의 바랍니다.',
     msgNone: '현재 가입 가능한 보험 상품이 없습니다',
+    mver: 34,
+    msgNotes: '대리·탁송 모두 일 차수유지 및 관리비 포함 총금액입니다.\n일반: 사고 시 대차(렌트) 미지원 / 렌트특약+한도상향: 사고 시 대차(렌트) 지원 30일 보장\n보험의 가입은 렌트특약 + 보장한도 올라간 보험으로 가입하는 추세입니다.\n자사는 대리렌트특약뿐 아니라 탁송운행에 대한 렌트특약보험도 가입 가능한 몇 안되는 업체입니다.\n보험사에서도 렌트특약 및 한도상향 된 보험 가입을 추천하고 있습니다.\n렌트특약은 두가지로 한도보상에 차이가 있습니다. (선택가능)\n상기 기준금액은 가입자의 사고이력 / 인수 거부 등의 사유로 인상될 수 있습니다.\n문의전화 주시면 상담 통해 최적의 보험조건과 금액으로 셋팅을 도와드리겠습니다.',
     monthly: [
-      { from: 26, to: 29, kb: false, dDaily: 4700, dAuto: false, dLo: 78000, dHi: 89000, dSuf: ' 전후', tDaily: 6700, tAuto: false, tLo: 138000, tHi: 153000, tSuf: ' 전후', tTxt: '' },
-      { from: 30, to: 50, kb: true, dDaily: 3700, dAuto: true, dSuf: ' (3,500원 가능)', tDaily: 5500, tAuto: true, tSuf: ' 전후', tTxt: '' },
-      { from: 51, to: 56, kb: true, dDaily: 4500, dAuto: true, dSuf: ' 전후', tDaily: 7500, tAuto: true, tSuf: ' 전후', tTxt: '' },
-      { from: 57, to: 66, kb: true, dDaily: 5100, dAuto: true, dSuf: ' 전후', tDaily: 9000, tAuto: true, tSuf: ' 전후', tTxt: '' },
-      { from: 67, to: null, kb: true, dDaily: 5500, dAuto: false, dLo: null, dHi: null, dSuf: ' 전후', tDaily: 0, tAuto: false, tLo: null, tHi: null, tSuf: '', tTxt: '보험 진행 후 확인 가능 (약 10,000원 전후)' }
+      { from: 26, to: 29, kb: true, inq: true, dDaily: 0, dAuto: true, dRent: 0, dSuf: '', tDaily: 0, tAuto: true, tRent: 0, tSuf: '', tTxt: '' },
+      { from: 30, to: 49, kb: true, dDaily: 3300, dAuto: true, dRent: 3800, dSuf: '', tDaily: 5500, tAuto: true, tRent: 6500, tSuf: '', tTxt: '' },
+      { from: 50, to: 55, kb: true, dDaily: 4300, dAuto: true, dRent: 4800, dSuf: '', tDaily: 7500, tAuto: true, tRent: 7900, tSuf: '', tTxt: '' },
+      { from: 56, to: 60, kb: true, dDaily: 5200, dAuto: true, dRent: 5800, dSuf: '', tDaily: 9500, tAuto: true, tRent: 10800, tSuf: '', tTxt: '' },
+      { from: 61, to: 65, kb: true, dDaily: 5500, dAuto: true, dRent: 6000, dSuf: '', tDaily: 9900, tAuto: true, tRent: 11300, tSuf: '', tTxt: '' },
+      { from: 66, to: null, kb: true, dDaily: 5700, dAuto: true, dRent: 6400, dSuf: '', tDaily: 10300, tAuto: true, tRent: 11600, tSuf: '', tTxt: '' }
     ],
     logi: {
       dae: [['만 40세 이하', 821, 1026, 913, 1136], ['만 49세 이하', 821, 985, 876, 1095], ['만 58세 이하', 1083, 1321, 1175, 1431], ['만 59세 이상', 1627, 1871, 1665, 1981]],
@@ -298,7 +300,7 @@
     if (RATES) return Promise.resolve(RATES);
     return sb.from('golddriver_settings').select('value').eq('key', RATE_KEY).maybeSingle().then(function (r) {
       var v = r && r.data && r.data.value, o = cp(RATE_DEF);
-      if (v && typeof v === 'object') { for (var k in v) o[k] = v[k]; }
+      if (v && typeof v === 'object') { for (var k in v) o[k] = v[k]; if (v.mver !== RATE_DEF.mver) { o.monthly = cp(RATE_DEF.monthly); o.mver = RATE_DEF.mver; } }
       RATES = o; return o;
     }, function () { RATES = cp(RATE_DEF); return RATES; });
   }
@@ -311,17 +313,18 @@
   function bTitle(b) { return b.kb === false ? '만 ' + b.to + '세 이하는 KB 가입 불가' : b.to == null ? '만 ' + b.from + '세 이상 ~' : '만 ' + b.from + '세 이상 ~ 만 ' + b.to + '세 이하'; }
   function bYears(b) { var y = new Date().getFullYear(); return b.to == null ? '(' + ddi(y - b.from) + ' ~ )' : '(' + ddi(y - b.from) + ' ~ ' + ddi(y - b.to) + ')'; }
   function bCalc(b, R, rent) {
-    var add = rent ? num(R.rentAdd) : 0, o = {};
+    var o = {};
     ['d', 't'].forEach(function (p) {
-      var daily = num(b[p + 'Daily']), lo, hi;
-      if (b[p + 'Auto']) { lo = hi = daily * 30; } else { lo = b[p + 'Lo'] || 0; hi = b[p + 'Hi'] || 0; }
-      var show = !(p === 't' && b.tTxt);
-      o[p] = { daily: daily ? daily + add : 0, lo: lo ? lo + add * 30 : 0, hi: hi ? hi + add * 30 : 0, show: show };
+      var daily, lo, hi;
+      if (rent) { daily = num(b[p + 'Rent']); lo = hi = daily * 30; }
+      else { daily = num(b[p + 'Daily']); if (b[p + 'Auto']) { lo = hi = daily * 30; } else { lo = b[p + 'Lo'] || 0; hi = b[p + 'Hi'] || 0; } }
+      o[p] = { daily: daily, lo: lo, hi: hi, show: !(p === 't' && b.tTxt) };
     });
     return o;
   }
   function mLines(b, R) {
     var d = bCalc(b, R, false), r = bCalc(b, R, true), L = [];
+    if (b.inq) return ['대리는 별도 문의', '탁송은 별도 문의'];
     if (b.kb === false) L.push('<b>DB손보(동부) 가입, 다율 개인보험 (만 ' + b.from + '세 ~ 만 ' + b.to + '세까지)</b>');
     var dm = rangeTxt(d.d.lo, d.d.hi), tm = rangeTxt(d.t.lo, d.t.hi);
     if (b.kb === false) { L.push('대리 보험료 ' + dm + ' / 일비 ' + won(d.d.daily) + esc(b.dSuf || '')); L.push('탁송 보험료 ' + tm + ' / 일비 ' + won(d.t.daily) + esc(b.tSuf || '')); }
@@ -330,7 +333,7 @@
   }
   function mCard(t, b, R, rent, kind) {
     var c = bCalc(b, R, rent)[kind], sfx = kind === 'd' ? b.dSuf : b.tSuf, m = rangeTxt(c.lo, c.hi); if (rent && sfx && sfx.indexOf('(') >= 0) sfx = '';
-    var body = kind === 't' && b.tTxt ? esc(b.tTxt) + (rent ? '<br><span class="mut">렌터카 포함도 확인 후 안내</span>' : '') : '일비 ' + won(c.daily) + esc(sfx || '') + (m ? '<br><b class="rt">월 ' + m + '원</b>' : '');
+    var body = b.inq ? '별도 문의' : kind === 't' && b.tTxt ? esc(b.tTxt) + (rent ? '<br><span class="mut">렌터카 포함도 확인 후 안내</span>' : '') : '일비 ' + won(c.daily) + esc(sfx || '') + (m ? '<br><b class="rt">월 ' + m + '원</b>' : '');
     return '<div class="mini"><b>' + t + (rent ? ' <span class="pl">렌터카 포함</span>' : '') + '</b>' + body + '</div>';
   }
   function ptext(t) { return esc(t).split('\n').map(function (l) { return /^\d+\.\s/.test(l) ? '<div class="pt h">' + l + '</div>' : '<div class="pt">' + l.replace(/^ {2}/, '&nbsp;&nbsp;&nbsp;') + '</div>'; }).join(''); }
@@ -368,7 +371,7 @@
         if (!b) h += '<div class="emp">' + esc(R.msgNone) + '</div>';
         else {
           h += '<div class="g4"><div class="bx hl"><span class="k"><u>' + bTitle(b) + '</u></span><br>&nbsp;&nbsp;' + bYears(b) + mLines(b, R).map(function (l) { return '<br>- ' + l; }).join('') + '</div><div class="g4">' + mCard('월보험 대리', b, R, false, 'd') + mCard('월보험 대리', b, R, true, 'd') + mCard('월보험 탁송', b, R, false, 't') + mCard('월보험 탁송', b, R, true, 't') + '</div></div>';
-          h += '<div class="wn">※ ' + esc(R.msgM) + '</div><div><button class="btn line" id="r-all">' + (rs.all ? '▴ 전체 연령 구간 접기' : '▾ 전체 연령 구간 보기') + '</button></div>';
+          h += '<div class="wn">※ ' + esc(R.msgM) + '</div><div class="info" style="white-space:pre-line;margin:8px 0">' + esc(R.msgNotes || '') + '</div><div><button class="btn line" id="r-all">' + (rs.all ? '▴ 전체 연령 구간 접기' : '▾ 전체 연령 구간 보기') + '</button></div>';
           if (rs.all) h += rAll(R);
         }
       } else h += '<div class="emp">생년월을 선택하면 만 나이와 월보험 안내가 표시돼요</div>';
@@ -385,7 +388,8 @@
   function rAll(R) {
     return '<div class="g2" style="margin-top:12px">' + R.monthly.map(function (b, i) {
       var d = bCalc(b, R, false), r = bCalc(b, R, true), L = mLines(b, R), rl = [];
-      if (b.kb === false) { rl.push('렌터카 포함 일비 ' + won(r.d.daily) + ' / 탁송 ' + won(r.t.daily)); }
+      if (b.inq) { rl = []; }
+      else if (b.kb === false) { rl.push('렌터카 포함 일비 ' + won(r.d.daily) + ' / 탁송 ' + won(r.t.daily)); }
       else { rl.push('대리 렌터카 포함 ' + won(r.d.daily) + (rangeTxt(r.d.lo, r.d.hi) ? ' / ' + rangeTxt(r.d.lo, r.d.hi) + '원' : '')); rl.push(b.tTxt ? '탁송 렌터카 포함은 확인 후 안내' : '탁송 렌터카 포함 ' + won(r.t.daily) + (rangeTxt(r.t.lo, r.t.hi) ? ' / ' + rangeTxt(r.t.lo, r.t.hi) + '원' : '')); }
       return '<div class="bx"><span class="k"><u>' + (i + 1) + ') ' + bTitle(b) + '</u></span><br>&nbsp;&nbsp;' + bYears(b) + L.map(function (l) { return '<br>- ' + l; }).join('') + rl.map(function (l) { return '<br><span class="rt">· ' + l + '</span>'; }).join('') + '</div>';
     }).join('') + '</div>';
@@ -393,14 +397,16 @@
   function rEdit(R) {
     var h = '<div class="seg"><span data-k="m" class="' + (rs.kind === 'm' ? 'on' : '') + '">월보험</span><span data-k="g" class="' + (rs.kind === 'g' ? 'on' : '') + '">건당보험</span><span data-k="t" class="' + (rs.kind === 't' ? 'on' : '') + '">안내 문구</span></div>';
     if (rs.kind === 'm') {
-      h += '<div style="margin:12px 0">렌터카 포함 가산액 (일비 기준) ' + rEd('rentAdd', R.rentAdd, 70) + ' 원 <span class="mut">→ 월 금액은 가산액 × 30 (400원이면 월 +12,000원)</span></div><div class="tw"><table class="sm"><tr><th>나이(만) 부터~까지</th><th>대리 일비</th><th>대리 비고</th><th>대리 월 금액</th><th>대리 렌터카 일비</th><th>대리 렌터카 월</th><th>탁송 일비</th><th>탁송 월 금액</th><th>탁송 렌터카 일비</th><th>탁송 렌터카 월</th></tr>';
+      h += '<div class="tw" style="margin-top:12px"><table class="sm"><tr><th>나이(만) 부터~까지</th><th>대리 일비</th><th>대리 월 금액</th><th>대리 렌터카 일비</th><th>대리 렌터카 월</th><th>탁송 일비</th><th>탁송 월 금액</th><th>탁송 렌터카 일비</th><th>탁송 렌터카 월</th></tr>';
       R.monthly.forEach(function (b, i) {
         var d = bCalc(b, R, false), r = bCalc(b, R, true), P = 'monthly.' + i + '.';
+        var age = rEd(P + 'from', b.from, 40) + '~' + (b.to == null ? '<span class="mut">이상</span>' : rEd(P + 'to', b.to, 40));
+        if (b.inq) { h += '<tr><td>' + age + '</td><td colspan="8"><span class="mut">별도 문의 (금액 없음)</span></td></tr>'; return; }
         var dm = b.dAuto ? '<span class="ea">' + n0(d.d.lo) + '</span>' : rEd(P + 'dLo', b.dLo, 76) + '~' + rEd(P + 'dHi', b.dHi, 76);
         var tm = b.tTxt ? rTx(P + 'tTxt', b.tTxt, 150) : b.tAuto ? '<span class="ea">' + n0(d.t.lo) + '</span>' : rEd(P + 'tLo', b.tLo, 76) + '~' + rEd(P + 'tHi', b.tHi, 76);
-        h += '<tr><td>' + rEd(P + 'from', b.from, 40) + '~' + (b.to == null ? '<span class="mut">이상</span>' : rEd(P + 'to', b.to, 40)) + '</td><td>' + rEd(P + 'dDaily', b.dDaily, 70) + '</td><td>' + rTx(P + 'dSuf', b.dSuf, 110) + '</td><td>' + dm + '</td><td><span class="ea">' + n0(r.d.daily) + '</span></td><td><span class="ea">' + rangeTxt(r.d.lo, r.d.hi) + '</span></td><td>' + (b.tTxt ? '<span class="mut">-</span>' : rEd(P + 'tDaily', b.tDaily, 70)) + '</td><td>' + tm + '</td><td><span class="ea">' + (b.tTxt ? '-' : n0(r.t.daily)) + '</span></td><td><span class="ea">' + (b.tTxt ? '-' : rangeTxt(r.t.lo, r.t.hi)) + '</span></td></tr>';
+        h += '<tr><td>' + age + '</td><td>' + rEd(P + 'dDaily', b.dDaily, 70) + '</td><td>' + dm + '</td><td>' + rEd(P + 'dRent', b.dRent, 70) + '</td><td><span class="ea">' + n0(r.d.lo) + '</span></td><td>' + (b.tTxt ? '<span class="mut">-</span>' : rEd(P + 'tDaily', b.tDaily, 70)) + '</td><td>' + tm + '</td><td>' + (b.tTxt ? '<span class="mut">-</span>' : rEd(P + 'tRent', b.tRent, 70)) + '</td><td><span class="ea">' + (b.tTxt ? '-' : n0(r.t.lo)) + '</span></td></tr>';
       });
-      h += '</table></div><div class="info">※ 파란 칸만 입력하세요. 회색(자동) 칸은 저절로 계산돼요. 일비를 바꾸면 월 금액(일비×30)과 렌터카 포함 금액이 같이 바뀌어요. 만 29세 이하처럼 월 금액이 범위인 구간은 월 금액을 직접 입력하세요. 띠·출생연도 문구는 오늘 날짜로 자동 계산돼요.</div>';
+      h += '</table></div><div class="info">※ 파란 칸만 입력하세요. 회색(자동) 칸은 저절로 계산돼요. 일비를 바꾸면 월 금액(일비×30)이 같이 바뀌어요. 렌터카 포함은 일비를 따로 입력해요(이미지 금액 기준). 띠·출생연도 문구는 오늘 날짜로 자동 계산돼요.</div>';
     } else if (rs.kind === 'g') {
       h += '<div class="lbl">프로그램 선택</div>' + [['logi', '로지'], ['col', '콜마너'], ['icon', '아이콘']].map(function (x) { return '<span class="chip' + (rs.prog === x[0] ? ' on' : '') + '" data-pg="' + x[0] + '">' + x[1] + '</span>'; }).join('');
       if (rs.prog === 'logi') {
@@ -411,7 +417,7 @@
         h += '<div class="cd"><h4>' + rTx(P + 'title', p.title, 360) + '</h4><div class="info">표 제목 ' + rTx(P + 'head', p.head, 200) + '</div>' + (p.dual ? halfTbl(p.rows, P) : '<div class="tw"><table class="sm"><tr><th>수도권/지방권</th><th>금액</th></tr>' + p.rows.map(function (r, j) { var Q = P + 'rows.' + j + '.'; return '<tr><td>' + rTx(Q + '0', r[0], 110) + '</td><td>' + rEd(Q + '1', r[1], 78) + ' 원</td></tr>'; }).join('') + '</table></div>') + '<div class="lbl">하단 안내 문구 (줄바꿈 그대로 표시)</div><textarea class="rta" data-p="' + P + 'text" data-s="1" rows="12">' + esc(p.text) + '</textarea></div>';
       } else h += '<div class="emp" style="margin-top:12px">수정할 프로그램을 선택해 주세요</div>';
     } else {
-      h += '<div class="lbl">월보험 안내 문구 (맨 위)</div><textarea class="rta" data-p="msgM" data-s="1" rows="2">' + esc(R.msgM) + '</textarea><div class="lbl">건당보험 안내 문구 (로지 · 콜마너 · 아이콘 공통)</div><textarea class="rta" data-p="msgG" data-s="1" rows="2">' + esc(R.msgG) + '</textarea><div class="lbl">만 26세 미만 등 해당 구간이 없을 때 문구</div><textarea class="rta" data-p="msgNone" data-s="1" rows="2">' + esc(R.msgNone) + '</textarea>';
+      h += '<div class="lbl">월보험 안내 문구 (맨 위)</div><textarea class="rta" data-p="msgM" data-s="1" rows="2">' + esc(R.msgM) + '</textarea><div class="lbl">건당보험 안내 문구 (로지 · 콜마너 · 아이콘 공통)</div><textarea class="rta" data-p="msgG" data-s="1" rows="2">' + esc(R.msgG) + '</textarea><div class="lbl">월보험 하단 안내 (렌트특약·총금액 등, 줄바꿈 가능)</div><textarea class="rta" data-p="msgNotes" data-s="1" rows="8">' + esc(R.msgNotes || '') + '</textarea><div class="lbl">만 26세 미만 등 해당 구간이 없을 때 문구</div><textarea class="rta" data-p="msgNone" data-s="1" rows="2">' + esc(R.msgNone) + '</textarea>';
     }
     return h;
   }
