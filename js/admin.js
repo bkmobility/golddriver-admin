@@ -140,13 +140,25 @@
     }).then(function (r) {
       if (r.error || !r.data) { $('#oload').textContent = '등록 정보를 만들지 못했어요. 새로고침 후 다시 시도해 주세요.'; return; }
       var t = r.data.totp, fid = r.data.id;
+      var qs = String(t.qr_code || ''), qi = qs.indexOf('<svg');
+      var qsrc = qi >= 0 ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qs.slice(qi)) : qs;
+      var sec = String(t.secret || '').replace(/(.{4})/g, '$1 ').trim();
       $('#otpbox').innerHTML = '<div class="lg"><img src="img/logo.png" alt="">골드대리운전</div><h1>보안 인증 등록</h1><div class="mut">처음 한 번만 등록하면 됩니다.</div>' +
-        '<div class="ostep"><span>1</span><div>폰에서 <b>Google Authenticator(구글 OTP)</b> 앱을 열고 「+ → QR 코드 스캔」</div></div>' +
-        '<div class="qrbox"><img src="' + t.qr_code + '" alt="QR"></div>' +
-        '<div class="oapp"><b>' + OTP_NAME + '</b><small>앱에 이 이름으로 표시됩니다</small></div>' +
-        '<div class="mut">QR이 안 되면 「설정 키 입력」으로 아래 키를 직접 입력</div><div class="okey">' + esc(t.secret.replace(/(.{4})/g, '$1 ').trim()) + '</div>' +
-        '<div class="ostep"><span>2</span><div>앱에 나온 <b>6자리 숫자</b>를 입력</div></div>' + otpBoxes() +
+        '<div class="ostep"><span>1</span><div>구글 OTP 앱에서 「+ → QR 코드 스캔」</div></div>' +
+        '<div class="qrbox"><img id="oqr" alt="QR"></div>' +
+        '<div class="oapp"><b>' + OTP_NAME + '</b><small>앱에 이 이름으로 저장돼요</small></div>' +
+        '<div class="otg" id="otg"><span>QR이 안 되나요? <b>설정 키 직접 입력</b></span><span id="oarw">▼</span></div>' +
+        '<div class="okeyw" id="okeyw" hidden><span class="okey" id="okeyt"></span><button type="button" class="btn sm line" id="ocopy">복사</button></div>' +
+        '<div class="ostep"><span>2</span><div>앱에 나온 <b>6자리 숫자</b> 입력</div></div>' + otpBoxes() +
         '<div id="oerr" class="err"></div><button class="btn line" id="otpback" type="button">← 다른 계정으로 로그인</button>';
+      $('#oqr').src = qsrc;
+      $('#okeyt').textContent = sec;
+      $('#otg').addEventListener('click', function () { var w = $('#okeyw'); w.hidden = !w.hidden; $('#oarw').textContent = w.hidden ? '▼' : '▲'; });
+      $('#ocopy').addEventListener('click', function () {
+        var raw = String(t.secret || '');
+        function ok() { toast('키를 복사했어요'); }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(raw).then(ok, function () { toast('길게 눌러 직접 복사해 주세요'); }); else toast('길게 눌러 직접 복사해 주세요');
+      });
       otpBack();
       otpWire(function (code, reset) {
         sb.auth.mfa.challengeAndVerify({ factorId: fid, code: code }).then(function (v) {

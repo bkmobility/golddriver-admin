@@ -402,3 +402,9 @@ table.dt th.lh{background:#ffefb5;color:#7a5200}table.dt td.lc{padding:4px 2px}
 .oapp{background:#f3f5f9;border-radius:10px;padding:9px 12px;font-size:14px}.oapp small{display:block;color:var(--mut);font-size:12px}
 .okey{background:#f3f5f9;border-radius:8px;padding:8px;text-align:center;font-family:monospace;font-size:13px;letter-spacing:1px;word-break:break-all}
 @media(max-width:380px){.otp input{width:38px;height:48px}}
+
+/* v3.3 OTP 등록 화면 정리 */
+.qrbox{padding:0;border:0;margin:2px 0}.qrbox img{width:176px;height:176px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;display:block}
+.otg{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#4a5266;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}
+.okeyw{display:flex;gap:8px;align-items:center}.okeyw[hidden]{display:none}
+.okeyw .okey{flex:1;text-align:left;padding:8px 10px;font-size:12.5px}.okeyw .btn.sm{margin:0;flex:none;padding:6px 10px}
