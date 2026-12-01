@@ -89,10 +89,116 @@
   });
   $('#logout').addEventListener('click', function () { sb.auth.signOut().then(function () { location.reload(); }); });
 
+  /* ---------- 구글 OTP (TOTP) 2단계 인증 ---------- */
+  var OTP_NAME = '골드대리 관리자';
+  function otpBoxes() {
+    return '<div class="otp" id="otpb">' + [0, 1, 2, 3, 4, 5].map(function () { return '<input inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code">'; }).join('') + '</div>';
+  }
+  function otpWire(onDone) {
+    var bx = $$('#otpb input'), busy = false;
+    function val() { return bx.map(function (x) { return x.value; }).join(''); }
+    function go() { if (busy || val().length !== 6) return; busy = true; onDone(val(), function () { busy = false; bx.forEach(function (x) { x.value = ''; }); bx[0].focus(); }); }
+    bx.forEach(function (b, i) {
+      b.addEventListener('input', function () {
+        b.value = b.value.replace(/\D/g, '').slice(-1);
+        if (b.value && i < 5) bx[i + 1].focus();
+        go();
+      });
+      b.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !b.value && i > 0) { bx[i - 1].focus(); bx[i - 1].value = ''; } });
+      b.addEventListener('paste', function (e) {
+        var t = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '').slice(0, 6);
+        if (!t) return; e.preventDefault();
+        t.split('').forEach(function (c, k) { bx[k].value = c; }); bx[Math.min(t.length, 5)].focus(); go();
+      });
+    });
+    bx[0].focus();
+  }
+  function otpBack() { $('#otpback').addEventListener('click', function () { sb.auth.signOut().then(function () { location.reload(); }); }); }
+  function otpShell(inner) {
+    $('#login').hidden = false; $('#main').hidden = true; $('#lform').hidden = true;
+    var o = $('#otpbox'); if (!o) { o = document.createElement('div'); o.id = 'otpbox'; o.className = 'lbox'; $('#login').appendChild(o); }
+    o.hidden = false; o.innerHTML = '<div class="lg"><img src="img/logo.png" alt="">골드대리운전</div>' + inner;
+  }
+  function otpChallenge(fid) {
+    otpShell('<h1>인증 코드 입력</h1><div class="mut">폰의 구글 OTP 앱에서 <b>「' + OTP_NAME + '」</b>의 6자리 숫자를 입력하세요. (30초마다 바뀜)</div>' + otpBoxes() +
+      '<div id="oerr" class="err"></div><button class="btn line" id="otpback" type="button">← 다른 계정으로 로그인</button>');
+    otpBack();
+    otpWire(function (code, reset) {
+      sb.auth.mfa.challengeAndVerify({ factorId: fid, code: code }).then(function (r) {
+        if (r.error) { $('#oerr').textContent = '코드가 맞지 않아요. 다시 입력해 주세요. (폰 시간이 자동 설정인지 확인)'; reset(); return; }
+        boot();
+      });
+    });
+  }
+  function otpEnroll() {
+    otpShell('<h1>보안 인증 등록</h1><div class="mut">처음 한 번만 등록하면 됩니다.</div><div class="mut" id="oload">준비 중…</div>');
+    sb.auth.mfa.listFactors().then(function (lf) {
+      var old = ((lf.data && lf.data.all) || []).filter(function (f) { return f.factor_type === 'totp' && f.status !== 'verified'; });
+      return Promise.all(old.map(function (f) { return sb.auth.mfa.unenroll({ factorId: f.id }); }));
+    }).then(function () {
+      return sb.auth.mfa.enroll({ factorType: 'totp', issuer: OTP_NAME, friendlyName: OTP_NAME + ' ' + Date.now() });
+    }).then(function (r) {
+      if (r.error || !r.data) { $('#oload').textContent = '등록 정보를 만들지 못했어요. 새로고침 후 다시 시도해 주세요.'; return; }
+      var t = r.data.totp, fid = r.data.id;
+      $('#otpbox').innerHTML = '<div class="lg"><img src="img/logo.png" alt="">골드대리운전</div><h1>보안 인증 등록</h1><div class="mut">처음 한 번만 등록하면 됩니다.</div>' +
+        '<div class="ostep"><span>1</span><div>폰에서 <b>Google Authenticator(구글 OTP)</b> 앱을 열고 「+ → QR 코드 스캔」</div></div>' +
+        '<div class="qrbox"><img src="' + t.qr_code + '" alt="QR"></div>' +
+        '<div class="oapp"><b>' + OTP_NAME + '</b><small>앱에 이 이름으로 표시됩니다</small></div>' +
+        '<div class="mut">QR이 안 되면 「설정 키 입력」으로 아래 키를 직접 입력</div><div class="okey">' + esc(t.secret.replace(/(.{4})/g, '$1 ').trim()) + '</div>' +
+        '<div class="ostep"><span>2</span><div>앱에 나온 <b>6자리 숫자</b>를 입력</div></div>' + otpBoxes() +
+        '<div id="oerr" class="err"></div><button class="btn line" id="otpback" type="button">← 다른 계정으로 로그인</button>';
+      otpBack();
+      otpWire(function (code, reset) {
+        sb.auth.mfa.challengeAndVerify({ factorId: fid, code: code }).then(function (v) {
+          if (v.error) { $('#oerr').textContent = '코드가 맞지 않아요. 앱에 표시된 현재 숫자를 입력해 주세요.'; reset(); return; }
+          boot();
+        });
+      });
+    });
+  }
+  function otpGate() {
+    return sb.auth.mfa.getAuthenticatorAssuranceLevel().then(function (r) {
+      var d = r.data || {};
+      if (d.currentLevel === 'aal2') return true;
+      return sb.auth.mfa.listFactors().then(function (lf) {
+        var ok = ((lf.data && lf.data.totp) || []).filter(function (f) { return f.status === 'verified'; });
+        if (ok.length) otpChallenge(ok[0].id); else otpEnroll();
+        return false;
+      });
+    });
+  }
+
+  /* ---------- 30분 무조작 자동 로그아웃 ---------- */
+  var IDLE_MS = 30 * 60 * 1000, lastAct = Date.now(), idleTimer = null, idleWarned = false;
+  function idleStart() {
+    if (idleTimer) return;
+    lastAct = Date.now();
+    function touch() { lastAct = Date.now(); idleWarned = false; }
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(function (ev) { document.addEventListener(ev, touch, { passive: true, capture: true }); });
+    function chk() {
+      var d = Date.now() - lastAct;
+      if (d >= IDLE_MS) {
+        try { localStorage.setItem('gd_idle_out', '1'); } catch (e) {}
+        sb.auth.signOut().then(function () { location.reload(); }, function () { location.reload(); });
+        clearInterval(idleTimer);
+      } else if (d >= IDLE_MS - 60000 && !idleWarned) { idleWarned = true; toast('1분 후 자동 로그아웃돼요. 계속 쓰려면 화면을 눌러 주세요.'); }
+    }
+    idleTimer = setInterval(chk, 15000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) chk(); });
+  }
+  function idleNotice() {
+    try { if (localStorage.getItem('gd_idle_out')) { localStorage.removeItem('gd_idle_out'); $('#lerr').textContent = '30분 동안 사용이 없어 자동 로그아웃되었어요.'; } } catch (e) {}
+  }
+
   function boot() {
     sb.auth.getSession().then(function (r) {
       var s = r.data.session;
-      if (!s) { $('#login').hidden = false; $('#main').hidden = true; return; }
+      if (!s) { $('#login').hidden = false; $('#main').hidden = true; idleNotice(); return; }
+      otpGate().then(function (pass) { if (pass) bootMain(s); });
+    });
+  }
+  function bootMain(s) {
+    {
       uid = s.user.id;
       sb.from('golddriver_admins').select('name').eq('user_id', uid).maybeSingle().then(function (a) {
         if (!a.data) {
@@ -100,10 +206,10 @@
           $('#lerr').textContent = '관리자 권한이 없는 계정입니다.'; return;
         }
         adminName = (s.user.email || '').toLowerCase() === OWNER_EMAIL ? '관리자' : (s.user.email || a.data.name); $('#who').textContent = adminName;
-        $('#login').hidden = true; $('#main').hidden = false;
+        $('#login').hidden = true; $('#main').hidden = false; if ($('#otpbox')) $('#otpbox').hidden = true; idleStart();
         loadAll().then(function () { initHist(); render(); subscribe(); });
       });
-    });
+    }
   }
 
   function loadAll() {

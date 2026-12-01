@@ -389,3 +389,16 @@ table.dt th.lh{background:#ffefb5;color:#7a5200}table.dt td.lc{padding:4px 2px}
  .apt tr.open td.dbtn{display:block;margin-top:6px}
  .apt td.dbtn .btn{width:100%}
 }
+
+/* v3.3 구글 OTP */
+.lbox .mut{font-size:13px;line-height:1.6;color:var(--mut)}
+.otp{display:flex;gap:6px;justify-content:center;margin:8px 0 2px}
+.otp input{width:44px;height:54px;text-align:center;font-size:22px;font-weight:700;padding:0;border:1.5px solid var(--line);border-radius:10px;color:var(--navy)}
+.otp input:focus{border-color:#f5b800;background:#fffbe8;outline:0}
+.qrbox{display:flex;justify-content:center;padding:10px;border:1px dashed var(--line);border-radius:12px}
+.qrbox img{width:176px;height:176px}
+.ostep{display:flex;gap:8px;font-size:13px;line-height:1.5;margin-top:4px}
+.ostep span{flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#f5c400;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.oapp{background:#f3f5f9;border-radius:10px;padding:9px 12px;font-size:14px}.oapp small{display:block;color:var(--mut);font-size:12px}
+.okey{background:#f3f5f9;border-radius:8px;padding:8px;text-align:center;font-family:monospace;font-size:13px;letter-spacing:1px;word-break:break-all}
+@media(max-width:380px){.otp input{width:38px;height:48px}}
