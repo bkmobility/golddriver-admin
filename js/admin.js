@@ -578,7 +578,7 @@
     } else {
       m.innerHTML = '<div class="mbox"><h3>' + o.h + '</h3><div class="mut" style="margin-bottom:8px">카카오톡 · 문자 등으로 보낼 내용이에요. 보내기 전에 글을 고칠 수 있어요.</div><textarea id="sh-t" rows="14" style="width:100%;font-size:14px;line-height:1.55"></textarea>' +
         photos.map(function (ph) { return '<label class="shchk"><input type="checkbox" data-p="' + ph.k + '" checked> <span>' + ph.label + '도 함께 보내기</span><img class="shth" data-t="' + ph.k + '" alt=""></label>'; }).join('') +
-        '<div class="acts"><button class="btn" id="sh-go">카카오톡 · 문자로 공유</button><button class="btn line" id="sh-cp">글만 복사</button><button class="btn line" id="sh-x">닫기</button></div><div class="mut" style="font-size:12px;margin-top:8px">「공유」를 누르면 휴대폰 공유 창이 열려요. 거기서 카카오톡이나 문자를 고르세요.</div></div>';
+        '<div class="acts"><button class="btn" id="sh-go">카카오톡 · 문자로 공유</button><button class="btn dark" id="sh-tx">글만 공유</button><button class="btn line" id="sh-cp">글만 복사</button><button class="btn line" id="sh-x">닫기</button></div><div class="mut" style="font-size:12px;margin-top:8px">카카오톡은 사진과 글을 한 번에 못 보내요. ① 「글만 공유」로 글을 먼저 보내고 ② 「카카오톡 · 문자로 공유」로 사진을 보내세요. (사진 공유 때 글이 자동 복사되니, 필요하면 입력창을 길게 눌러 붙여넣기)</div></div>';
     }
     m.hidden = false;
     var ta = $('#sh-t', m), files = {}, blobP = {};
@@ -619,6 +619,10 @@
       });
       return;
     }
+    $('#sh-tx', m).addEventListener('click', function () {
+      if (!navigator.share) { copyText(ta.value).then(function () { toast('이 화면에서는 바로 공유가 안 돼요. 글을 복사했어요'); }, function () { toast('공유를 지원하지 않는 화면이에요'); }); return; }
+      navigator.share({ text: ta.value, title: o.title }).catch(function (e) { if (e && e.name !== 'AbortError') toast('공유하지 못했어요. 글만 복사해 보세요'); });
+    });
     $('#sh-go', m).addEventListener('click', function () {
       var fl = photos.filter(function (ph) { return checked(ph.k) && files[ph.k]; }).map(function (ph) { return files[ph.k]; });
       var want = photos.filter(function (ph) { return checked(ph.k); }).length;
@@ -627,7 +631,10 @@
       if (!navigator.share) { copyText(ta.value).then(function () { toast('이 화면에서는 바로 공유가 안 돼요. 글을 복사했어요'); }, function () { toast('공유를 지원하지 않는 화면이에요'); }); return; }
       if (fl.length && !(navigator.canShare && navigator.canShare({ files: fl }))) { delete data.files; toast('사진은 이 화면에서 공유할 수 없어 글만 보내요'); }
       else if (want && !fl.length) { toast('사진을 아직 불러오는 중이에요. 잠시 후 다시 눌러 주세요'); return; }
-      navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') toast('공유하지 못했어요. 글만 복사해 보세요'); });
+      /* 카카오톡 등은 사진을 함께 보내면 글(text)을 버려서, 공유 전에 글을 클립보드에 복사해 두고 붙여넣기 안내 */
+      var doShare = function () { return navigator.share(data); };
+      var p = data.files ? copyText(ta.value).then(function () { toast('글을 복사했어요. 카카오톡 입력창을 길게 눌러 「붙여넣기」 하세요', 6000); }, function () {}).then(doShare) : doShare();
+      p.catch(function (e) { if (e && e.name !== 'AbortError') toast('공유하지 못했어요. 글만 복사해 보세요'); });
     });
   }
   function holdModal(a) {
@@ -1422,13 +1429,76 @@
         .catch(function (e) { toast('삭제 실패: ' + e.message, 6000); var b = $('#x-ok'); if (b) b.disabled = false; });
     });
   }
-  function exportDriversXlsx(rows) {
+  function exportDriversXlsxPlain(rows) {
     var keys = isDefVis() ? DEXPD : dvis, EC = DCOL.filter(function (c) { return keys.indexOf(c[0]) >= 0; }), wl = keys.indexOf('license') >= 0, ws2 = keys.indexOf('selfie') >= 0;
     var head = EC.map(function (c) { return c[1]; }).concat(wl ? ['면허증'] : []).concat(ws2 ? ['셀프 사진'] : []);
     var data = [head].concat(rows.map(function (d) { return EC.map(function (c) { var x = c[0] === 'ssn' ? fmtSsn(d.ssn) : (c[2] === 'n' ? (d[c[0]] == null ? '' : d[c[0]]) : dval(d, c)); return x; }).concat(wl ? [licPathOf(d) ? '등록됨' : '없음'] : []).concat(ws2 ? [selfPathOf(d) ? '등록됨' : '없음'] : []); }));
     var ws = XLSX.utils.aoa_to_sheet(data); ws['!cols'] = EC.concat(wl ? [['license', '면허증']] : []).concat(ws2 ? [['selfie', '셀프 사진']] : []).map(function (c) { return { wch: Math.max(10, c[1].length * 2 + 2) }; });
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '기사 가입 현황');
     XLSX.writeFile(wb, '기사가입현황_' + ymd(new Date()) + '.xlsx');
+  }
+  /* v3.5 엑셀 내보내기: 서식(중앙정렬·색상·틀 고정·쉼표·합계·미납 강조) 적용 */
+  function loadExcelJS() {
+    if (window.ExcelJS) return Promise.resolve();
+    return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'js/exceljs.min.js'; sc.onload = res; sc.onerror = function () { rej(new Error('load')); }; document.head.appendChild(sc); });
+  }
+  function vlen(t) { var n = 0, i, s = String(t == null ? '' : t); for (i = 0; i < s.length; i++) n += s.charCodeAt(i) > 255 ? 2 : 1.1; return n; }
+  function exportDriversXlsx(rows) {
+    var keys = isDefVis() ? DEXPD : dvis, EC = DCOL.filter(function (c) { return keys.indexOf(c[0]) >= 0; }), wl = keys.indexOf('license') >= 0, ws2 = keys.indexOf('selfie') >= 0;
+    var cols = EC.map(function (c) { return { k: c[0], h: c[1], t: c[2] }; }).concat(wl ? [{ k: 'license', h: '면허증' }] : []).concat(ws2 ? [{ k: 'selfie', h: '셀프 사진' }] : []);
+    toast('엑셀 만드는 중…');
+    loadExcelJS().then(function () {
+      var FN = 'Malgun Gothic', BD = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B4 = { top: BD, left: BD, bottom: BD, right: BD };
+      var nameIdx = -1; cols.forEach(function (c, i) { if (c.k === 'name') nameIdx = i; });
+      var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('기사 가입 현황', { views: [{ state: 'frozen', xSplit: nameIdx >= 0 ? nameIdx + 1 : 0, ySplit: 1 }] });
+      var isNum = function (c) { return c.t === 'n' && c.k !== 'emp_no'; };
+      var wid = cols.map(function (c) { return vlen(c.h) * 1.25; });
+      var data = rows.map(function (d) {
+        return cols.map(function (c, i) {
+          var x;
+          if (c.k === 'license') x = licPathOf(d) ? '등록됨' : '없음';
+          else if (c.k === 'selfie') x = selfPathOf(d) ? '등록됨' : '없음';
+          else if (c.k === 'ssn') x = fmtSsn(d.ssn);
+          else if (c.t === 'n') x = d[c.k] == null ? '' : d[c.k];
+          else x = dval(d, [c.k, c.h, c.t]);
+          var L = isNum(c) ? vlen(n0(x || 0)) : (c.k === 'note' ? 0 : vlen(x));
+          if (L * 1.15 > wid[i]) wid[i] = L * 1.15;
+          return x;
+        });
+      });
+      var hr = ws.addRow(cols.map(function (c) { return c.h; })); hr.height = 30;
+      hr.eachCell(function (cell, ci) { var c = cols[ci - 1]; cell.font = { name: FN, size: 13, bold: true, color: { argb: 'FF0F1730' } }; cell.alignment = { horizontal: 'center', vertical: 'middle' }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.k === 'margin' ? 'FFBDD7EE' : 'FFD9E1F2' } }; cell.border = B4; });
+      var tot = cols.map(function () { return 0; });
+      rows.forEach(function (d, ri) {
+        var r = ws.addRow(data[ri]), late = d.status === '미납', lines = 1;
+        r.eachCell({ includeEmpty: true }, function (cell, ci) {
+          var c = cols[ci - 1], isNote = c.k === 'note';
+          cell.font = { name: FN, size: 12 };
+          cell.alignment = { horizontal: isNote ? 'left' : 'center', vertical: 'middle', wrapText: isNote };
+          cell.border = B4;
+          if (isNum(c)) { cell.numFmt = '#,##0'; if (typeof cell.value === 'number') tot[ci - 1] += cell.value; }
+          if (c.k === 'emp_no') cell.numFmt = '0';
+          if (late) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC7CE' } };
+          else if (c.k === 'margin') cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
+          if (c.k === 'margin') cell.font = { name: FN, size: 12, bold: true };
+          if (isNote && cell.value) { var w = 60, n = 0; String(cell.value).split('\n').forEach(function (ln) { n += Math.max(1, Math.ceil(vlen(ln) / w)); }); lines = Math.max(lines, n); }
+        });
+        r.height = Math.min(409, 22 * lines);
+      });
+      cols.forEach(function (c, i) { ws.getColumn(i + 1).width = c.k === 'note' ? 60 : Math.min(60, Math.max(10, Math.ceil(wid[i]) + 3)); });
+      var last = ws.rowCount, sr = ws.addRow(cols.map(function (c, i) { return i === 0 || i === nameIdx ? '합계' : ''; })); sr.height = 26;
+      sr.eachCell({ includeEmpty: true }, function (cell, ci) {
+        var c = cols[ci - 1];
+        cell.font = { name: FN, size: 13, bold: true }; cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.k === 'margin' ? 'FFBDD7EE' : 'FFFFF2CC' } };
+        cell.border = { top: { style: 'medium', color: { argb: 'FF7F7F7F' } }, left: BD, bottom: BD, right: BD };
+        if (isNum(c) && last >= 2) { var col = ws.getColumn(ci).letter; cell.value = { formula: 'SUM(' + col + '2:' + col + last + ')', result: tot[ci - 1] }; cell.numFmt = '#,##0'; }
+      });
+      return wb.xlsx.writeBuffer();
+    }).then(function (buf) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = '기사가입현황_' + ymd(new Date()) + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('엑셀을 저장했어요');
+    }).catch(function () { toast('서식 적용에 실패해 기본 형식으로 저장해요'); exportDriversXlsxPlain(rows); });
   }
   function toDate(x) {
     if (x == null || x === '') return null;
