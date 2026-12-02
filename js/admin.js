@@ -571,9 +571,9 @@
     var m = $('#modal'), photos = o.photos, isPC = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     var tailRe = /\n?\d+\. (운전면허증|본인 셀프) 사진 첨부/g;
     if (isPC) {
-      m.innerHTML = '<div class="mbox"><h3>' + o.h + '</h3><div class="mut" style="margin-bottom:8px">카카오톡 PC 대화창에서 ① 글 붙여넣기 → ② 사진 붙여넣기(Ctrl+V) 순서로 보내세요.</div><textarea id="sh-t" rows="12" style="width:100%;font-size:14px;line-height:1.55"></textarea>' +
-        '<div class="acts"><button class="btn" id="sh-cp">① 글 복사</button></div>' +
-        photos.map(function (ph) { return '<div class="shrow"><img class="shth" data-t="' + ph.k + '" alt=""><b>' + ph.label + '</b><button class="btn dark sm" data-cp="' + ph.k + '">② 사진 복사</button><button class="btn line sm" data-dl="' + ph.k + '">저장</button></div>'; }).join('') +
+      m.innerHTML = '<div class="mbox"><h3>' + o.h + '</h3><div class="mut" style="margin-bottom:8px">카카오톡 PC 대화창에서 ① 글 붙여넣기 → ② 이미지 붙여넣기(Ctrl+V) 순서로 보내세요.</div><textarea id="sh-t" rows="12" style="width:100%;font-size:14px;line-height:1.55"></textarea>' +
+        '<div class="acts"><button class="btn" id="sh-cp">① 글 복사</button><button class="btn dark" id="sh-img">② 이미지 공유</button></div><div class="mut" style="font-size:12px;margin-top:6px">② 운전면허증 + 본인 셀프 사진을 한 장으로 합쳐 복사해요 (위아래 배치)</div>' +
+        photos.map(function (ph) { return '<div class="shrow"><img class="shth" data-t="' + ph.k + '" alt=""><b>' + ph.label + '</b><button class="btn dark sm" data-cp="' + ph.k + '">사진 복사</button><button class="btn line sm" data-dl="' + ph.k + '">저장</button></div>'; }).join('') +
         '<div id="sh-ok" class="shok"></div><div class="acts"><button class="btn line" id="sh-x">닫기</button></div></div>';
     } else {
       m.innerHTML = '<div class="mbox"><h3>' + o.h + '</h3><div class="mut" style="margin-bottom:8px">카카오톡 · 문자 등으로 보낼 내용이에요. 보내기 전에 글을 고칠 수 있어요.</div><textarea id="sh-t" rows="14" style="width:100%;font-size:14px;line-height:1.55"></textarea>' +
@@ -604,6 +604,19 @@
     $('#sh-cp', m).addEventListener('click', function () { copyText(ta.value).then(function () { toast(isPC ? '글을 복사했어요. 카카오톡 입력창에서 Ctrl+V' : '글을 복사했어요. 카카오톡이나 문자에 붙여넣기 하세요'); }, function () { toast('복사하지 못했어요. 글을 드래그해서 복사해 주세요'); }); });
     if (isPC) {
       var toPng = function (b) { return createImageBitmap(b).then(function (bm) { var cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return new Promise(function (res, rej) { cv.toBlob(function (x) { x ? res(x) : rej(); }, 'image/png'); }); }); };
+      $('#sh-img', m).addEventListener('click', function () {
+        if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) { toast('이 브라우저는 이미지 복사를 지원하지 않아요. 「저장」 후 카톡 창에 끌어다 놓으세요'); return; }
+        var ok = $('#sh-ok', m); ok.textContent = '사진을 합치는 중…';
+        var mergeP = Promise.all(photos.map(function (ph) { return blobP[ph.k].then(function (b) { return createImageBitmap(b); }).catch(function () { return null; }); })).then(function (bms) {
+          bms = bms.filter(Boolean); if (!bms.length) throw new Error('none');
+          var W = 1000, hs = bms.map(function (bm) { return Math.round(bm.height * W / bm.width); }), gap = 16, H = hs.reduce(function (a, b) { return a + b; }, 0) + gap * (bms.length - 1);
+          var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
+          var y = 0; bms.forEach(function (bm, i) { cx.drawImage(bm, 0, y, W, hs[i]); y += hs[i] + gap; });
+          m._mn = bms.length;
+          return new Promise(function (res, rej) { cv.toBlob(function (x) { x ? res(x) : rej(new Error('blob')); }, 'image/png'); });
+        });
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': mergeP })]).then(function () { ok.textContent = '✓ 사진 ' + (m._mn || photos.length) + '장을 한 장으로 합쳐 복사했어요 — 카톡 입력창에서 Ctrl+V'; }, function () { ok.textContent = ''; toast('이미지를 복사하지 못했어요. 「저장」을 이용해 주세요'); });
+      });
       $$('[data-cp]', m).forEach(function (b) {
         b.addEventListener('click', function () {
           var k = b.getAttribute('data-cp');
@@ -1474,7 +1487,7 @@
         r.eachCell({ includeEmpty: true }, function (cell, ci) {
           var c = cols[ci - 1], isNote = c.k === 'note';
           cell.font = { name: FN, size: 12 };
-          cell.alignment = { horizontal: isNote ? 'left' : 'center', vertical: 'middle', wrapText: isNote };
+          cell.alignment = { horizontal: isNote ? 'left' : 'center', vertical: 'middle', wrapText: false };
           cell.border = B4;
           if (isNum(c)) { cell.numFmt = '#,##0'; if (typeof cell.value === 'number') tot[ci - 1] += cell.value; }
           if (c.k === 'emp_no') cell.numFmt = '0';
@@ -1483,7 +1496,7 @@
           if (c.k === 'margin') cell.font = { name: FN, size: 12, bold: true };
           if (isNote && cell.value) { var w = 60, n = 0; String(cell.value).split('\n').forEach(function (ln) { n += Math.max(1, Math.ceil(vlen(ln) / w)); }); lines = Math.max(lines, n); }
         });
-        r.height = Math.min(409, 22 * lines);
+        r.height = 21;
       });
       cols.forEach(function (c, i) { ws.getColumn(i + 1).width = c.k === 'note' ? 60 : Math.min(60, Math.max(10, Math.ceil(wid[i]) + 3)); });
       var last = ws.rowCount, sr = ws.addRow(cols.map(function (c, i) { return i === 0 || i === nameIdx ? '합계' : ''; })); sr.height = 26;
