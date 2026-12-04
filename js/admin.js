@@ -267,10 +267,10 @@
     msgM: '실제 보험료는 나이와 사고, 경력 등에 따라 달라질 수 있습니다. 정확한 금액은 사무실에 문의 바랍니다.',
     msgG: '실제 보험료는 나이와 사고, 경력 등에 따라 달라질 수 있습니다. 정확한 금액은 각 보험사에 문의 바랍니다.',
     msgNone: '현재 가입 가능한 보험 상품이 없습니다',
-    mver: 37,
+    mver: 38,
     msgNotes: '대리·탁송 모두 일 차수유지 및 관리비 포함 총금액입니다.\n일반: 사고 시 대차(렌트) 미지원 / 렌트특약+한도상향: 사고 시 대차(렌트) 지원 30일 보장\n보험의 가입은 렌트특약 + 보장한도 올라간 보험으로 가입하는 추세입니다.\n자사는 대리렌트특약뿐 아니라 탁송운행에 대한 렌트특약보험도 가입 가능한 몇 안되는 업체입니다.\n보험사에서도 렌트특약 및 한도상향 된 보험 가입을 추천하고 있습니다.\n렌트특약은 두가지로 한도보상에 차이가 있습니다. (선택가능)\n상기 기준금액은 가입자의 사고이력 / 인수 거부 등의 사유로 인상될 수 있습니다.\n문의전화 주시면 상담 통해 최적의 보험조건과 금액으로 셋팅을 도와드리겠습니다.',
     monthly: [
-      { from: 25, to: 29, kb: true, noRent: true, dDaily: 5900, dAuto: true, dRent: 0, dSuf: '', tDaily: 7500, tAuto: true, tRent: 0, tSuf: '', tTxt: '' },
+      { from: 25, to: 29, kb: true, noRent: true, dDaily: 6000, dAuto: true, dRent: 0, dSuf: '', tDaily: 9000, tAuto: true, tRent: 0, tSuf: '', tTxt: '' },
       { from: 30, to: 49, kb: true, dDaily: 3300, dAuto: true, dRent: 3800, dSuf: '', tDaily: 5500, tAuto: true, tRent: 6500, tSuf: '', tTxt: '' },
       { from: 50, to: 55, kb: true, dDaily: 4300, dAuto: true, dRent: 4800, dSuf: '', tDaily: 7500, tAuto: true, tRent: 7900, tSuf: '', tTxt: '' },
       { from: 56, to: 60, kb: true, dDaily: 5200, dAuto: true, dRent: 5800, dSuf: '', tDaily: 9500, tAuto: true, tRent: 10800, tSuf: '', tTxt: '' },
@@ -367,7 +367,7 @@
       if (rs.by && rs.bm) { var age = ageOf(+rs.by, +rs.bm); h += '<span class="age">만 ' + age + '세</span>'; }
       h += '</div>';
       if (rs.by && rs.bm) {
-        var b = age >= 0 && (+rs.by * 100 + +rs.bm) <= 200101 ? mBracket(R, age) : null;
+        var b = age >= 0 ? mBracket(R, age) : null;
         if (!b) h += '<div class="emp">' + esc(R.msgNone) + '</div>';
         else {
           h += '<div class="g4"><div class="bx hl"><span class="k"><u>' + bTitle(b) + '</u></span><br>&nbsp;&nbsp;' + bYears(b) + mLines(b, R).map(function (l) { return '<br>- ' + l; }).join('') + '</div><div class="g4">' + mCard('월보험 대리', b, R, false, 'd') + mCard('월보험 대리', b, R, true, 'd') + mCard('월보험 탁송', b, R, false, 't') + mCard('월보험 탁송', b, R, true, 't') + '</div></div>';
