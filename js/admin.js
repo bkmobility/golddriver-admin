@@ -847,7 +847,22 @@
     보험종류: 'insurance', 보증금: 'deposit_amount', 보험: 'insurance', 입금그룹명: 'deposit_group', 일비: 'daily_fee', 일관리비: 'daily_fee', 창비: 'chang_fee', 창비용: 'chang_fee', 상태: 'status', 유입경로: 'source', 천안콜마너비용: 'callmaner_cost', 실보험료: 'insurance_cost', 월보험비용: 'insurance_cost', 월합산비용: 'total_cost', 순마진: 'margin', 월마진: 'margin', 콜마너비용: 'callmaner_cost', 비고: 'note' };
   var dq = '';
   function dval(d, c) { var v = d[c[0]]; if (v == null) return ''; if (c[0] === 'emp_no') return fno(v); if (c[0] === 'phone') return fmtPhone(v); if (c[2] === 'n' && c[0] !== 'emp_no') return n0(v); return v; }
-  function viewDrivers(v) {
+  function putHtml(v, html, keep) {
+    if (!keep || !v.contains(keep)) { v.innerHTML = html; return; }
+    var t = document.createElement('div'); t.innerHTML = html;
+    var sync = function (o, n) {
+      var oc = [].slice.call(o.childNodes), nc = [].slice.call(n.childNodes), k = -1, i;
+      for (i = 0; i < oc.length; i++) { if (oc[i] === keep || (oc[i].contains && oc[i].contains(keep))) { k = i; break; } }
+      if (k < 0) { o.innerHTML = ''; while (n.firstChild) o.appendChild(n.firstChild); return; }
+      for (i = 0; i < k; i++) if (nc[i]) o.replaceChild(nc[i], oc[i]);
+      for (i = k + 1; i < oc.length; i++) o.removeChild(oc[i]);
+      if (oc[k] !== keep && nc[k]) sync(oc[k], nc[k]);
+      for (i = k + 1; i < nc.length; i++) o.appendChild(nc[i]);
+    };
+    sync(v, t);
+  }
+  function srchQ(x) { return String(x || '').replace(/[\u3131-\u314e\u314f-\u3163]+$/, ''); }
+  function viewDrivers(v, keep) {
     var rows = dRows();
     var sum = function (k) { return rows.reduce(function (s, d) { return s + (d[k] || 0); }, 0); };
     var dfN = dfCount(), fcnt = dfN + (dsort.k ? 1 : 0), VC = visCols(), showLic = dvis.indexOf('license') >= 0, showSelf = dvis.indexOf('selfie') >= 0, PX = 32 + (showLic ? DWP.license : 0) + (showSelf ? DWP.selfie : 0) + VC.reduce(function (s, c) { return s + DWP[c[0]]; }, 0);
@@ -856,7 +871,7 @@
     var vstart = dsize ? (dpage - 1) * per : 0, view = dsize ? rows.slice(vstart, vstart + per) : rows;
     var pagerHtml = pagerH(rows.length, pages, vstart, view.length), chipsHtml = chipsH();
     var selN = rows.filter(function (d) { return dsel[d.id]; }).length, allOn = rows.length > 0 && selN === rows.length;
-    v.innerHTML = '<div class="dtop"><h2>기사 가입 현황 <span class="mut" style="font-size:14px">' + rows.length + '명</span></h2><div class="bar"><input type="search" id="dq" placeholder="이름·전화·사번·소속·보험사" value="' + esc(dq) + '"><button class="btn sm" id="dadd">+ 추가</button><button class="btn sm line" id="dxl">엑셀 다운로드</button><button class="btn sm line" id="dup">엑셀 업로드</button><input type="file" id="dfile" class="hid" accept=".xlsx,.xls,.csv"><span class="mut">셀을 눌러 바로 수정(전화번호는 누르면 전화, 길게 누르면 수정) · 제목을 누르면 정렬 </span></div>' +
+    var _h = '<div class="dtop"><h2>기사 가입 현황 <span class="mut" style="font-size:14px">' + rows.length + '명</span></h2><div class="bar"><input type="search" id="dq" placeholder="이름·전화·사번·소속·보험사" value="' + esc(dq) + '"><button class="btn sm" id="dadd">+ 추가</button><button class="btn sm line" id="dxl">엑셀 다운로드</button><button class="btn sm line" id="dup">엑셀 업로드</button><input type="file" id="dfile" class="hid" accept=".xlsx,.xls,.csv"><span class="mut">셀을 눌러 바로 수정(전화번호는 누르면 전화, 길게 누르면 수정) · 제목을 누르면 정렬 </span></div>' +
       '<div class="sumrow"><div class="sc kw' + (!dfv.status ? ' on' : '') + '" data-st=""><span>총 인원</span><b>' + drivers.length + '명</b></div><div class="sc kg' + (dfv.status && dfv.status[0]==='가입' ? ' on' : '') + '" data-st="가입"><span>가입</span><b>' + cntS('가입') + '명</b></div><div class="sc ky' + (dfv.status && dfv.status[0]==='퇴사' ? ' on' : '') + '" data-st="퇴사"><span>퇴사</span><b>' + cntS('퇴사') + '명</b></div><div class="sc kr' + (dfv.status && dfv.status[0]==='미납' ? ' on' : '') + '" data-st="미납"><span>미납</span><b>' + cntS('미납') + '명</b></div><div class="sc main"><span>순 마진 합계' + (dfN || dq ? ' (필터 결과)' : '') + '</span><b>' + n0(sum('margin')) + '원</b></div><div class="sc"><span>월 합산 비용 합계</span><b>' + n0(sum('total_cost')) + '원</b></div></div>' +
       '<div class="selbar"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="dselall" style="width:18px;height:18px;padding:0"' + (allOn ? ' checked' : '') + '> 전체 선택</label><span class="mut">' + selN + '명 선택됨</span><button class="btn sm red" id="dseldel"' + (selN ? '' : ' disabled') + '>선택 삭제</button><button class="btn sm" id="dshare"' + (selN ? '' : ' disabled') + '>공유</button><button class="btn sm red" id="dalldel"' + (drivers.length ? '' : ' disabled') + '>전체 삭제</button>' + '<button class="btn sm dark" id="dfm">▾ 필터 · 정렬' + (fcnt ? ' (' + fcnt + ')' : '') + '</button><button class="btn sm dark" id="dcols">▦ 열 선택 (' + dvis.length + '/' + (DCOL.length + 2) + ')</button></div>' + chipsHtml + '</div>' +
       '<datalist id="srcl">' + SRC.map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist><div class="tw dtw"><table class="dt' + (dfm ? ' fm' : '') + '" style="min-width:' + PX + 'px;width:100%"><colgroup><col style="width:32px">' + VC.map(function (c) { return '<col style="width:' + DWP[c[0]] + 'px">'; }).join('') + (showLic ? '<col style="width:' + DWP.license + 'px">' : '') + (showSelf ? '<col style="width:' + DWP.selfie + 'px">' : '') + '</colgroup><thead><tr><th class="ck"></th>' + VC.map(function (c) { var on = dsort.k === c[0]; return '<th class="sk' + (c[0] === 'name' ? ' nm' : '') + '" data-sk="' + c[0] + '">' + c[1] + (dfm && FILT_OK(c[0]) ? '<i class="fb' + (dfv[c[0]] ? ' on' : '') + '" data-fb="' + c[0] + '">▾</i>' : '') + '<i class="ar' + (on ? ' on' : '') + '">' + (on ? (dsort.dir > 0 ? '▲' : '▼') : '↕') + '</i></th>'; }).join('') + (showLic ? '<th class="lh">면허증' + (dfm ? '<i class="fb' + (dfv.license ? ' on' : '') + '" data-fb="license">▾</i>' : '') + '</th>' : '') + (showSelf ? '<th class="lh">셀프 사진' + (dfm ? '<i class="fb' + (dfv.selfie ? ' on' : '') + '" data-fb="selfie">▾</i>' : '') + '</th>' : '') + '</tr></thead><tbody>' +
@@ -873,15 +888,16 @@
           if (t === 'd') return '<td data-l="가입일"><input class="cell" type="text" inputmode="numeric" maxlength="10" data-id="' + d.id + '" data-k="' + k + '" data-n="d" placeholder="날짜 입력" value="' + esc(val) + '"></td>';
           return '<td data-l="' + c[1] + '"><input class="' + cls + '" data-id="' + d.id + '" data-k="' + k + '" data-n="' + (t || '') + '" value="' + esc(val) + '"' + '' + '></td>';
         }).join('') + (showLic ? licTd(d) : '') + (showSelf ? selTd(d) : '') + '</tr>';
-      }).join('') + '</tbody><tfoot><tr class="tf"><td class="ck"></td>' + VC.map(function (c) { var k = c[0]; if (k === 'name') return '<td class="nm"><b>합계</b></td>'; if (k === 'joined_at') return '<td><b>합계</b></td>'; if (['callmaner_cost', 'deposit_amount', 'daily_fee', 'insurance_cost', 'chang_fee', 'total_cost', 'margin'].indexOf(k) >= 0) return '<td><b>' + n0(sum(k)) + '</b></td>'; return '<td></td>'; }).join('') + (showLic ? '<td></td>' : '') + (showSelf ? '<td></td>' : '') + '</tr></tfoot></table></div>' + pagerHtml + (rows.length ? '' : '<div class="mut" style="padding:20px;text-align:center">아직 기사가 없어요. 가입 신청에서 "가입 완료 처리"를 하면 아래에 순서대로 추가돼요.</div>');
+      }).join('') + '</tbody><tfoot><tr class="tf"><td class="ck"></td>' + VC.map(function (c) { var k = c[0]; if (k === 'name') return '<td class="nm"><b>합계</b></td>'; if (k === 'joined_at') return '<td><b>합계</b></td>'; if (['callmaner_cost', 'deposit_amount', 'daily_fee', 'insurance_cost', 'chang_fee', 'total_cost', 'margin'].indexOf(k) >= 0) return '<td><b>' + n0(sum(k)) + '</b></td>'; return '<td></td>'; }).join('') + (showLic ? '<td></td>' : '') + (showSelf ? '<td></td>' : '') + '</tr></tfoot></table></div>' + pagerHtml + (rows.length ? '' : (drivers.length ? '<div class="mut" style="padding:20px;text-align:center">검색 결과가 없어요</div>' : '<div class="mut" style="padding:20px;text-align:center">아직 기사가 없어요. 가입 신청에서 "가입 완료 처리"를 하면 아래에 순서대로 추가돼요.</div>'));
+    putHtml(v, _h, keep);
     $$('.dk', v).forEach(function (c) { c.addEventListener('change', function () { if (c.checked) dsel[c.getAttribute('data-id')] = 1; else delete dsel[c.getAttribute('data-id')]; viewDrivers(v); }); });
     $('#dselall', v).addEventListener('change', function () { var on = this.checked; rows.forEach(function (d) { if (on) dsel[d.id] = 1; else delete dsel[d.id]; }); viewDrivers(v); });
     $('#dseldel', v).addEventListener('click', function () { deleteDrivers(rows.filter(function (d) { return dsel[d.id]; }), false); });
     $('#dalldel', v).addEventListener('click', function () { deleteDrivers(drivers.slice(), true); });
-    (function () { var el = $('#dq', v), tm = null, comp = false;
-      var go = function () { dq = el.value; dpage = 1; dsel = {}; var p = el.selectionStart; viewDrivers(v); var e2 = $('#dq', v); e2.focus(); try { e2.setSelectionRange(p, p); } catch (x) { } };
-      el.addEventListener('compositionstart', function () { comp = true; }); el.addEventListener('compositionend', function () { comp = false; clearTimeout(tm); tm = setTimeout(go, 250); });
-      el.addEventListener('input', function () { if (comp) return; clearTimeout(tm); tm = setTimeout(go, 250); }); })();
+    (function () { var el = $('#dq', v), tm = null; if (el._gd) return; el._gd = 1;
+      var go = function () { dq = srchQ(el.value); dpage = 1; dsel = {}; viewDrivers(v, el); };
+      el.addEventListener('compositionend', function () { clearTimeout(tm); tm = setTimeout(go, 80); });
+      el.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(go, 200); }); })();
     $$('input.ssn', v).forEach(function (i) {
       i.addEventListener('focus', function () { i.value = i.getAttribute('data-full') || ''; });
       i.addEventListener('input', function () { var d = i.value.replace(/[^0-9]/g, '').slice(0, 13); i.value = d.length > 6 ? d.slice(0, 6) + '-' + d.slice(6) : d; });
@@ -916,7 +932,7 @@
         var k = i.getAttribute('data-k'), val = i.value.trim(), id = i.getAttribute('data-id'), upd = {};
         var d = drivers.filter(function (x) { return x.id === id; })[0];
         if (k === 'ssn') { var dg = val.replace(/[^0-9]/g, ''); if (dg && dg.length !== 13) { toast('주민번호는 13자리로 입력해 주세요'); i.value = maskSsn(d.ssn); return; } val = dg ? fmtSsn(dg) : null; }
-        else if (k === 'emp_no') { var en = pno(val); if (en == null) { toast('사번은 숫자로 입력해 주세요'); i.value = fno(d.emp_no); return; } if (en === 0 && (d.status || '가입') !== '퇴사') { toast('0000 사번은 퇴사자만 쓸 수 있어요'); i.value = fno(d.emp_no); return; } if (en !== 0 && drivers.some(function (x) { return x.id !== id && x.emp_no === en; })) { toast('이미 사용 중인 사번이에요'); i.value = fno(d.emp_no); return; } val = en; }
+        else if (k === 'emp_no') { var en = pno(val); if (en == null) { toast('사번은 숫자로 입력해 주세요'); i.value = fno(d.emp_no); return; } if (en === 0 && ['퇴사', '미납'].indexOf(d.status || '가입') < 0) { toast('0000 사번은 퇴사·미납자만 쓸 수 있어요'); i.value = fno(d.emp_no); return; } if (en !== 0 && drivers.some(function (x) { return x.id !== id && x.emp_no === en; })) { toast('이미 사용 중인 사번이에요'); i.value = fno(d.emp_no); return; } val = en; }
         else if (i.getAttribute('data-n') === 'n') { val = val === '' ? 0 : parseInt(val.replace(/[^0-9\-]/g, ''), 10); if (isNaN(val)) { toast('숫자만 입력해 주세요'); return; } }
         else if (k === 'phone') val = val.replace(/[^0-9]/g, '');
         else if (k === 'joined_at') { var dd = val === '' ? '' : toDate(val); if (dd == null) { toast('가입일은 2026-10-28 형식으로 입력해 주세요'); i.value = d.joined_at || ''; return; } val = dd || null; i.value = dd || ''; }
@@ -1035,12 +1051,12 @@
   }
   function mHdr(title, extra) { return '<div class="mhdr"><div class="mtop"><div class="lg"><img src="img/logo.png" alt=""><b>' + title + '</b></div><span>총 ' + drivers.length + '명</span></div>' + (extra || '') + '</div>'; }
   function setStatus(st, v, fn) { if (st) dfv.status = [st]; else delete dfv.status; dmore = 50; fn(v); }
-  function viewDriversM(v) {
+  function viewDriversM(v, keep) {
     var rows = dRows(), cur = dfv.status && dfv.status.length === 1 ? dfv.status[0] : '', shown = rows.slice(0, dmore);
     var msum = rows.reduce(function (s2, d) { return s2 + (d.margin || 0); }, 0), sv = 'def';
     MSORT.forEach(function (m) { if (m[2] && dsort.k === m[2] && dsort.dir === m[3]) sv = m[0]; });
     var other = dfCount() - (dfv.status ? 1 : 0);
-    v.innerHTML = mHdr('기사 가입 현황', '<input class="msr" id="dq" type="search" placeholder="🔍 이름 · 전화번호 · 사번 검색" value="' + esc(dq) + '" autocomplete="off">' + mTiles()) +
+    var _hm = mHdr('기사 가입 현황', '<input class="msr" id="dq" type="search" placeholder="🔍 이름 · 전화번호 · 사번 검색" value="' + esc(dq) + '" autocomplete="off">' + mTiles()) +
       '<div class="mchips">' + [['', '전체'], ['가입', '가입'], ['퇴사', '퇴사'], ['미납', '미납']].map(function (c) { return '<button class="mc2' + (cur === c[0] ? ' on' : '') + '" data-st="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '<button class="mc2' + (other ? ' on' : '') + '" id="mfl">▾ 필터' + (other ? ' (' + other + ')' : '') + '</button></div>' +
       '<div class="mmeta"><span>전체 <b>' + rows.length + '명</b> · <span class="mpill">순 마진 ' + n0(msum) + '원</span></span><select id="msort">' + MSORT.map(function (m) { return '<option value="' + m[0] + '"' + (sv === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
       '<div class="mlist">' + shown.map(function (d) {
@@ -1049,10 +1065,11 @@
           '<div class="mcall">' + (ph ? '<a class="callb" href="tel:' + ph + '">📞 ' + fmtPhone(ph) + '</a>' : '<span class="callb off">전화번호 없음</span>') + '<button class="edb" data-id="' + d.id + '">✎</button></div></div>';
       }).join('') + (rows.length ? '' : '<div class="mut" style="padding:24px;text-align:center">조건에 맞는 기사가 없어요</div>') +
       (rows.length > dmore ? '<button class="btn dark mmore" id="mmore">더 보기 (남은 ' + (rows.length - dmore) + '명)</button>' : '') + '</div><button class="mfab" id="madd">＋</button>';
-    (function () { var el = $('#dq', v), tm = null, comp = false;
-      var go = function () { dq = el.value; dmore = 50; var p = el.selectionStart; viewDriversM(v); var e2 = $('#dq', v); e2.focus(); try { e2.setSelectionRange(p, p); } catch (x) { } };
-      el.addEventListener('compositionstart', function () { comp = true; }); el.addEventListener('compositionend', function () { comp = false; clearTimeout(tm); tm = setTimeout(go, 250); });
-      el.addEventListener('input', function () { if (comp) return; clearTimeout(tm); tm = setTimeout(go, 250); }); })();
+    putHtml(v, _hm, keep);
+    (function () { var el = $('#dq', v), tm = null; if (el._gd) return; el._gd = 1;
+      var go = function () { dq = srchQ(el.value); dmore = 50; viewDriversM(v, el); };
+      el.addEventListener('compositionend', function () { clearTimeout(tm); tm = setTimeout(go, 80); });
+      el.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(go, 200); }); })();
     $$('[data-st]', v).forEach(function (b) { b.addEventListener('click', function () { setStatus(b.getAttribute('data-st'), v, viewDriversM); }); });
     $('#msort', v).addEventListener('change', function () { var m = MSORT.filter(function (x) { return x[0] === this.value; }, this)[0]; dsort = { k: m[2], dir: m[3] }; dmore = 50; viewDriversM(v); });
     var mm = $('#mmore', v); if (mm) mm.addEventListener('click', function () { dmore += 50; viewDriversM(v); });
@@ -1112,7 +1129,7 @@
       var g = function (k) { return $('#me-' + k).value.trim(); }, btn = this, upd = {};
       var nm = g('name'); if (!nm) { toast('성명을 입력해 주세요'); return; }
       var en = pno(g('emp_no')); if (en == null) { toast('사번은 숫자로 입력해 주세요'); return; }
-      if (en === 0 && g('status') !== '퇴사') { toast('0000 사번은 퇴사자만 쓸 수 있어요'); return; }
+      if (en === 0 && ['퇴사', '미납'].indexOf(g('status')) < 0) { toast('0000 사번은 퇴사·미납자만 쓸 수 있어요'); return; }
       if (en !== 0 && drivers.some(function (x) { return x.id !== d.id && x.emp_no === en; })) { toast('이미 사용 중인 사번이에요'); return; }
       var sd = ssn.value.replace(/[^0-9]/g, ''); if (document.activeElement !== ssn && ssn.getAttribute('data-full') != null && ssn.value.indexOf('*') >= 0) sd = ssn.getAttribute('data-full').replace(/[^0-9]/g, '');
       if (sd && sd.length !== 13) { toast('주민번호는 13자리로 입력해 주세요'); return; }
@@ -1139,17 +1156,17 @@
     var cnt = {}; base.forEach(function (d) { if (d.joined_at) { var k = String(d.joined_at).slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; } });
     var months = [], i; for (i = 5; i >= 0; i--) { var dt = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push([mk(dt), (dt.getMonth() + 1) + '월']); }
     var thisM = cnt[months[5][0]] || 0, lastM = cnt[months[4][0]] || 0, mx = Math.max.apply(null, months.map(function (x) { return cnt[x[0]] || 0; }).concat([1]));
-    var msum = base.reduce(function (s2, d) { return s2 + (d.margin || 0); }, 0);
     var grp = function (k) { var o = {}; base.forEach(function (d) { var x = d[k] == null || d[k] === '' ? '(미입력)' : d[k]; if (!o[x]) o[x] = [0, 0]; o[x][0]++; o[x][1] += d.margin || 0; }); return Object.keys(o).map(function (x) { return [x, o[x][0], o[x][1]]; }).sort(function (a, b) { return b[1] - a[1]; }); };
     var bars = function (arr, field, withM) { var top = arr.slice(0, 8), rest = arr.slice(8), max = Math.max.apply(null, top.map(function (x) { return x[1]; }).concat([1]));
       return top.map(function (x) { return '<div class="sbar" data-f="' + field + '" data-v="' + esc(x[0] === '(미입력)' ? '' : x[0]) + '"><span class="l">' + esc(x[0]) + '</span><span class="b"><i style="width:' + Math.round(x[1] * 100 / max) + '%"></i></span><span class="n">' + x[1] + '명' + (withM ? ' · ' + n0(x[2]) : '') + '</span></div>'; }).join('') +
         (rest.length ? '<div class="sbar"><span class="l">기타 ' + rest.length + '종</span><span class="b"></span><span class="n">' + rest.reduce(function (a, x) { return a + x[1]; }, 0) + '명</span></div>' : ''); };
     if (!smon) smon = mk(now);
+    var msum = base.reduce(function (s2, d) { var jm = d.joined_at ? String(d.joined_at).slice(0, 7) : ''; return s2 + (jm && (dstatAll ? jm <= smon : jm === smon) ? (d.margin || 0) : 0); }, 0);
     var sy = +smon.slice(0, 4), sm = +smon.slice(5, 7), sc = cnt[smon] || 0, diff = sc - (cnt[mk(new Date(sy, sm - 2, 1))] || 0);
     var slist = base.filter(function (d) { return d.joined_at && String(d.joined_at).slice(0, 7) === smon; }).sort(function (x, y) { return String(x.joined_at) < String(y.joined_at) ? -1 : String(x.joined_at) > String(y.joined_at) ? 1 : (x.emp_no || 0) - (y.emp_no || 0); });
     var mgrid = '<div class="mgrid">' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (n) { var k = sy + '-' + ('0' + n).slice(-2), c = cnt[k] || 0; return '<button data-sm="' + k + '" class="' + (k === smon ? 'on' : '') + (c ? '' : ' z') + '">' + n + '월<small>' + (c ? c + '명' : '-') + '</small></button>'; }).join('') + '</div>';
     var body = '<div class="seg"><button data-sa="0" class="' + (dstatAll ? '' : 'on') + '">가입 기사만</button><button data-sa="1" class="' + (dstatAll ? 'on' : '') + '">전체</button></div>' +
-      '<div class="spanel mgc"><h5>순 마진 합계 <span>' + (dstatAll ? '전체' : '가입 기사') + ' 기준</span></h5><b>' + n0(msum) + '원</b></div><!--SPLIT-->' +
+      '<div class="spanel mgc"><h5>순 마진 합계 <span>' + sy + '년 ' + sm + '월' + (dstatAll ? '까지 누적 · 전체 기사 기준' : ' 가입 · 가입 기사 기준') + '</span></h5><b>' + n0(msum) + '원</b></div><!--SPLIT-->' +
       '<div class="spanel"><div class="mnav"><button class="btn sm line" id="sm-p">◀</button><b id="sm-l">' + sy + '년 ' + sm + '월</b><button class="btn sm line" id="sm-n">▶</button><button class="btn sm line" id="sm-t">이번 달</button></div><div class="mhead"><span class="mut">월별 신규 가입 · 가입일 기준</span><div class="big">' + sc + '명 <small class="' + (diff >= 0 ? 'up' : 'dn') + '">' + (diff >= 0 ? '▲' : '▼') + ' 지난달보다 ' + (diff >= 0 ? '+' : '') + diff + '</small></div></div>' + mgrid + '</div>' +
       '<div class="spanel"><h5>' + sy + '년 ' + sm + '월 가입 기사 (' + sc + '명) <span>이름을 누르면 내용 확인</span></h5>' + (slist.length ? '<div class="slist">' + slist.map(function (d) { return '<div class="sdr" data-did="' + d.id + '"><b>' + esc(d.name) + '</b><span>' + esc(String(d.joined_at)) + '</span><span>' + esc(d.insurance || '-') + '</span><span>' + esc(d.team || '') + '</span></div>'; }).join('') + '</div>' : '<div class="mut" style="padding:8px 0">이 달에 가입한 기사가 없어요</div>') + '</div>' +
       '<div class="spanel"><h5>월별 가입 추이 <span>최근 6개월</span></h5><div class="mbars">' + months.map(function (x, idx) { var c = cnt[x[0]] || 0; return '<div><b>' + c + '</b><i class="' + (idx === 5 ? 'cur' : '') + '" style="height:' + Math.max(3, Math.round(c * 70 / mx)) + 'px"></i><span>' + x[1] + '</span></div>'; }).join('') + '</div>' + (Object.keys(cnt).length ? '' : '<div class="mut" style="font-size:12px;margin-top:6px">가입일이 입력된 기사가 아직 없어요. 가입일을 입력하면 여기에 쌓여요.</div>') + '</div>' +
@@ -1618,7 +1635,7 @@
 
   /* ---------- 처리 기록 · 백업 · 복원 ---------- */
   function viewLog(v) {
-    v.innerHTML = '<h2>처리 기록</h2><div class="panel">' + (logs.length ? logs.map(function (l) { return '<div class="log"><span class="mut">' + ymdhm(l.created_at) + '</span> · <b>' + esc(l.admin_name) + '</b> · ' + esc(l.action) + '</div>'; }).join('') : '<div class="mut">아직 기록이 없어요</div>') + '</div>' +
+    v.innerHTML = '<h2>처리 기록</h2><div class="panel">' + (logs.length ? logs.map(function (l) { return '<div class="log"><span class="mut">' + ymdhm(l.created_at) + '</span> · <b>' + esc(l.admin_name === '대표' ? '관리자' : l.admin_name) + '</b> · ' + esc(l.action) + '</div>'; }).join('') : '<div class="mut">아직 기록이 없어요</div>') + '</div>' +
       '<div class="panel"><b>백업 · 복원</b><div class="mut" style="margin:4px 0 8px">무료 플랜은 자동 백업이 없어요. 주 1회 이상 "전체 백업"을 받아 보관해 주세요. 백업 파일에는 가입 신청과 기사 가입 현황이 함께 들어 있고, 복원하면 둘 다 복원돼요. (운전면허증 사진 파일은 포함되지 않아요)</div>' +
       '<div class="acts"><button class="btn sm line" id="bk">전체 백업 (신청 + 기사 가입 현황)</button><button class="btn sm line" id="rs">복원 (백업 파일 선택)</button><input type="file" id="rsf" class="hid" accept=".json,application/json"></div></div>';
     $('#bk', v).addEventListener('click', backupAll);
