@@ -411,3 +411,5 @@ table.dt th.lh{background:#ffefb5;color:#7a5200}table.dt td.lc{padding:4px 2px}
 
 /* v3.4 OTP QR 크게 */
 .qrbox img{width:min(260px,100%);height:auto;aspect-ratio:1/1;padding:14px}
+
+#main .lg{cursor:pointer}

@@ -218,6 +218,7 @@
           $('#lerr').textContent = '관리자 권한이 없는 계정입니다.'; return;
         }
         adminName = (s.user.email || '').toLowerCase() === OWNER_EMAIL ? '관리자' : (s.user.email || a.data.name); $('#who').textContent = adminName;
+        try { var st0 = sessionStorage.getItem('gd_tab'); sessionStorage.removeItem('gd_tab'); if (st0 && TABS.some(function (t) { return t[0] === st0; })) tab = st0; } catch (x) { }
         $('#login').hidden = true; $('#main').hidden = false; if ($('#otpbox')) $('#otpbox').hidden = true; idleStart();
         loadAll().then(function () { initHist(); render(); subscribe(); });
       });
@@ -1161,7 +1162,7 @@
       return top.map(function (x) { return '<div class="sbar" data-f="' + field + '" data-v="' + esc(x[0] === '(미입력)' ? '' : x[0]) + '"><span class="l">' + esc(x[0]) + '</span><span class="b"><i style="width:' + Math.round(x[1] * 100 / max) + '%"></i></span><span class="n">' + x[1] + '명' + (withM ? ' · ' + n0(x[2]) : '') + '</span></div>'; }).join('') +
         (rest.length ? '<div class="sbar"><span class="l">기타 ' + rest.length + '종</span><span class="b"></span><span class="n">' + rest.reduce(function (a, x) { return a + x[1]; }, 0) + '명</span></div>' : ''); };
     if (!smon) smon = mk(now);
-    var msum = base.reduce(function (s2, d) { var jm = d.joined_at ? String(d.joined_at).slice(0, 7) : ''; return s2 + (jm && (dstatAll ? jm <= smon : jm === smon) ? (d.margin || 0) : 0); }, 0);
+    var msum = base.reduce(function (s2, d) { var jm = d.joined_at ? String(d.joined_at).slice(0, 7) : ''; return s2 + ((dstatAll ? (!jm || jm <= smon) : (jm && jm === smon)) ? (d.margin || 0) : 0); }, 0);
     var sy = +smon.slice(0, 4), sm = +smon.slice(5, 7), sc = cnt[smon] || 0, diff = sc - (cnt[mk(new Date(sy, sm - 2, 1))] || 0);
     var slist = base.filter(function (d) { return d.joined_at && String(d.joined_at).slice(0, 7) === smon; }).sort(function (x, y) { return String(x.joined_at) < String(y.joined_at) ? -1 : String(x.joined_at) > String(y.joined_at) ? 1 : (x.emp_no || 0) - (y.emp_no || 0); });
     var mgrid = '<div class="mgrid">' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (n) { var k = sy + '-' + ('0' + n).slice(-2), c = cnt[k] || 0; return '<button data-sm="' + k + '" class="' + (k === smon ? 'on' : '') + (c ? '' : ' z') + '">' + n + '월<small>' + (c ? c + '명' : '-') + '</small></button>'; }).join('') + '</div>';
@@ -1721,5 +1722,10 @@
   }
   var mqh = function () { if (uid && !$('#main').hidden) render(); };
   if (MQ.addEventListener) MQ.addEventListener('change', mqh); else if (MQ.addListener) MQ.addListener(mqh);
+  document.addEventListener('click', function (e) {
+    var l = e.target.closest && e.target.closest('#main .lg'); if (!l) return;
+    try { sessionStorage.setItem('gd_tab', tab); } catch (x) { }
+    location.reload();
+  });
   boot();
 })();
